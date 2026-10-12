@@ -452,6 +452,42 @@ def titulo_fio(base, ficha, cor, complemento):
     return (base + "".join(" - " + e for e in extras) + fim)[:150]
 
 
+def sem_repeticao(descricao):
+    """A VNDA põe um resumo e depois 'DESCRIÇÃO' com o mesmo texto: tira o resumo repetido."""
+    partes = re.split(r"\bDESCRI[ÇC][ÃA]O\s*:?", descricao, maxsplit=1, flags=re.I)
+    if len(partes) == 2:
+        resumo = re.sub(r"\s+", " ", partes[0]).strip()
+        corpo = re.sub(r"\s+", " ", partes[1]).strip()
+        if resumo and corpo.startswith(resumo.rstrip(".")[:80]):
+            return partes[1].strip()
+    return descricao
+
+
+def resumo_fio(base, ficha, cor, marca):
+    """Primeiro parágrafo da descrição do fio com o que o Google pede:
+    tipo, cor, peso, fibra e espessura — só com dados escritos na ficha."""
+    tipo = base.split()[0] if base else "Fio"
+    frase = base + (f" da marca {marca}" if marca and marca.lower() not in base.lower() else "")
+    frase += f", cor {cor}." if cor else "."
+    dados = [f"Tipo: {tipo.lower()} para crochê e tricô"]
+    # só com composição completa (soma 100%); cadastro incompleto fica de fora
+    mat = composicao_limpa(ficha.get("composicao")) if fibras(ficha.get("composicao")) else None
+    if mat:
+        dados.append(f"Fibra: {mat}")
+    if "gramas" in ficha:
+        dados.append(f"Peso: {_fmt(ficha['gramas'])} g")
+    if "metros" in ficha:
+        dados.append(f"Metragem: {_fmt(ficha['metros'])} m")
+    espessura = [f"{ficha['tex']} TEX"] if "tex" in ficha else []
+    for chave, rotulo in (("agulha_croche", "agulha de crochê"), ("agulha_trico", "agulha de tricô"),
+                          ("agulha", "agulha")):
+        if chave in ficha:
+            espessura.append(f"{rotulo} {ficha[chave]}")
+    if espessura:
+        dados.append("Espessura: " + ", ".join(espessura))
+    return frase + " " + ". ".join(dados) + "."
+
+
 def eh_tamanho(variacao):
     """Variação que é medida e não cor: '3,0mm', '10mm 80cm', 'N. 8', '125 1.25mm', 'Tamanho P'.
     Número puro ('Cor 10', 'Cor 20') é código de cor na Círculo — continua como cor."""
@@ -500,8 +536,11 @@ def montar_itens(prod, variantes):
         tamanho = ""
         if cor and not fio and eh_tamanho(cor):
             tamanho, cor = re.sub(r"(?i)^tamanho\s*", "", cor), ""
+        texto = descricao
         if fio:
             titulo = titulo_fio(base, ficha, titulo_bonito(cor) if cor else "", complemento)
+            texto = (resumo_fio(base, ficha, titulo_bonito(cor) if cor else "", prod["marca"])
+                     + "\n\n" + sem_repeticao(descricao))[:5000]
         else:
             titulo = base
             if tamanho:
@@ -528,7 +567,7 @@ def montar_itens(prod, variantes):
             "id": v["sku"],
             "item_group_id": None if unica else prod["id"],
             "title": titulo[:150],
-            "description": descricao or titulo,
+            "description": texto or titulo,
             "link": prod["link"] if unica else f'{prod["link"]}?sku={v["sku"]}',
             "image_link": foto,
             "additional_image_link": extras,
