@@ -2,7 +2,11 @@ name: Gerar feed Google Merchant Center
 
 on:
   schedule:
-    - cron: "0 8 * * *"   # todo dia 05:00 (horário de Brasília)
+    # O GitHub atrasa agendamentos 6–9h (09/out–12/out rodou 14h–17h UTC);
+    # minuto "quebrado" foge do pico da hora cheia. Duas rodadas por dia:
+    # 03:37 e 11:37 de Brasília — a do meio-dia chega antes da busca do MC (20:00).
+    - cron: "37 6 * * *"
+    - cron: "37 14 * * *"
   workflow_dispatch:
   push:
     branches: [main, master]
