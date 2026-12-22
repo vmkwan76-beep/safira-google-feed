@@ -1,0 +1,32 @@
+name: Manter o robô ativo
+
+# O GitHub desliga tarefas agendadas de projetos sem alteração há 60 dias
+# (aconteceu em 12/12/2026: feed parado por 9 dias). Uma vez por mês grava a
+# data em .ultima-atividade, o que reinicia essa contagem. Não mexe no feed:
+# o feed.yml só roda no push de gerar_feed.py, frete.json ou workflows.
+on:
+  schedule:
+    - cron: "23 9 1 * *" # dia 1º, 06:23 de Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/manter-ativo.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  manter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gravar a data
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > .ultima-atividade
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ultima-atividade
+          git commit -m "Atividade mensal (evita que o GitHub desligue o robô do feed)"
+          git pull --rebase
+          git push
